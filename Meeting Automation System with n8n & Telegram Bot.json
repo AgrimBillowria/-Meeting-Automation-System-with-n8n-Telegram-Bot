@@ -1,0 +1,239 @@
+{
+  "name": "Meeting Automation System with n8n & Telegram Bot",
+  "nodes": [
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1d47bc09-7b06-4248-b897-b91292c9938e",
+              "name": "text",
+              "type": "string",
+              "value": "={{ $json.message.text }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "94fc2f9d-40f6-4c8b-8bce-df405b3d555a",
+      "name": "Text Message",
+      "type": "n8n-nodes-base.set",
+      "position": [
+        464,
+        -32
+      ],
+      "typeVersion": 3.4
+    },
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {
+          "download": false
+        }
+      },
+      "id": "16e34da7-3889-4acf-a829-8dccbf33a3c0",
+      "name": "Telegram Trigger",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "position": [
+        240,
+        -32
+      ],
+      "webhookId": "aaaeffac-416c-4e75-acf6-c6b47ef7e900",
+      "typeVersion": 1,
+      "credentials": {
+        "telegramApi": {
+          "id": "QeFjboCLL1VecZrY",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.text }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "=You are a helpful assistant; your task is to schedule Zoom meetings. You'll receive a prompt from the user, which includes timings in full date time format \"[DateTime: 2025-09-13T16:56:58.157+02:00]\", people to add, etc, You need to output data accordingly. \n\nToday: {{ $today }}"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        688,
+        -32
+      ],
+      "id": "4614d233-8b5d-4348-8aa4-d8a8496d4ea1",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n\t\"start_time\": \"start time\",\n    \"end_time\": \"end time\",\n\t\"candidates\": [\"abc@gmail.com\", \"xyz@gmail.com\"]\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        832,
+        192
+      ],
+      "id": "a9c081f6-372c-45e1-bc8d-1215812a7640",
+      "name": "Structured Output Parser"
+    },
+    {
+      "parameters": {
+        "calendar": {
+          "__rl": true,
+          "value": "agrimbillowria@gmail.com",
+          "mode": "list",
+          "cachedResultName": "agrimbillowria@gmail.com"
+        },
+        "start": "={{$json.output.start_time || $now }}",
+        "end": "={{ $json.output.end_time || $now.plus(1, 'hour') }}",
+        "additionalFields": {
+          "attendees": [
+            "={{ $json.output.candidates.join(\", \") }}"
+          ],
+          "summary": "Apki meeting Set krdi h maine 🫦"
+        }
+      },
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.3,
+      "position": [
+        1040,
+        -32
+      ],
+      "id": "a860e2b5-bd71-4c95-82db-64b8b14411f4",
+      "name": "Create an event",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "n36hGBjGqsOxrAEi",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "text": "=Your meeting is scheduled, here is the meet link:{{ $json.htmlLink }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1264,
+        -32
+      ],
+      "id": "2f33b4df-9257-460b-86c8-fd1aab4363f9",
+      "name": "Send a text message",
+      "webhookId": "dd94214f-eac5-43bc-993c-4e6cfa6916b7",
+      "credentials": {
+        "telegramApi": {
+          "id": "QeFjboCLL1VecZrY",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        704,
+        192
+      ],
+      "id": "d42d3e0c-1cdf-4469-9078-a20cf316c09f",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "DE4wXYXQJcZ9gPRU",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Text Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Text Message": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Create an event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create an event": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "3d518b3d-ff86-4962-94a6-88bc67fd0099",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "366d7f1bde79b3bbece23cb863b36ed4a424ef6bc9789475ee40ca6d624d4d7a"
+  },
+  "id": "Qvmvs0tRull3nZbw",
+  "tags": []
+}
